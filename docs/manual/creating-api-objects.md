@@ -31,33 +31,22 @@ IExecutable<(int, int), int> sum =
 IExecutable<int, int> identity = Executable.Identity<int>();
 ```
 
-## Converting to Queries, Commands, and Handlers
+## Creating Executors
 
-Reusable executable logic can be exposed through interaction-oriented APIs.
+Executors are the runtime entry point for execution.
 
 ```csharp
-IQuery<int, string> getUser =
+IExecutor<int, string> getUser =
   Executable.Create((int id) => $"User-{id}")
-    .AsQuery();
-
-ICommand<string> saveName =
-  Executable.Create((string value) => !string.IsNullOrWhiteSpace(value))
-    .AsCommand();
-
-Handler<int, string> formatHandler =
-  Executable.Create((int id) => $"User-{id}")
-    .AsHandler();
+    .GetExecutor();
 ```
 
-## Creating Events
+## Creating Isomorphisms
 
-Events are created explicitly and then connected to subscribers and a publisher strategy.
+`IIso<T1, T2>` models a reversible mapping between two contract shapes.
 
 ```csharp
-var changed = new Event<string>();
-
-changed.Subscribe(value => Console.WriteLine(value));
-changed.Handle(EventPublisher.Sequential<string>());
-
-changed.Publish("Updated");
+IIso<Guid, string> guidText = Iso.Create<Guid, string>(
+  guid => guid.ToString("N"),
+  text => Guid.ParseExact(text, "N"));
 ```

@@ -3,7 +3,7 @@ using Executables.Operations;
 namespace Executables.Policies;
 
 /// <summary>
-/// Defines an asynchronous policy that can wrap query or command invocation.
+/// Defines an asynchronous policy that can wrap executable invocation.
 /// </summary>
 /// <typeparam name="T1">Input value type.</typeparam>
 /// <typeparam name="T2">Result value type.</typeparam>

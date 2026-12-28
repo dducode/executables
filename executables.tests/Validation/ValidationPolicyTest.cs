@@ -10,10 +10,7 @@ public class ValidationPolicyTest {
 
   [Fact]
   public void ValidateRequestTest() {
-    var query = new Query<string, string>();
-
-    using IDisposable handle = query.Handle(Executable.Create((string request) => $"response: {request}").AsHandler());
-    IExecutor<string, string> executor = query.GetExecutor()
+    IExecutor<string, string> executor = Executable.Create((string request) => $"response: {request}").GetExecutor()
       .WithPolicy(builder => builder.ValidateInput(Validator.NotEmptyString));
 
     Assert.Throws<InvalidInputException>(() => executor.Execute(string.Empty));

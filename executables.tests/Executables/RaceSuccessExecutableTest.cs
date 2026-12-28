@@ -10,7 +10,7 @@ public class RaceSuccessExecutableTest {
   [InlineData(10, 100, 2, 1)]
   [InlineData(100, 10, 11, 1)]
   public async Task SimpleRace(int firstDelay, int secondDelay, int expected, int value) {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         async (x, token) => {
           await Task.Delay(firstDelay, token);
@@ -20,16 +20,16 @@ public class RaceSuccessExecutableTest {
           await Task.Delay(secondDelay, token);
           return x + 10;
         })
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expected, await query.Send(value));
+    Assert.Equal(expected, await executor.Execute(value));
   }
 
   [Theory]
   [InlineData(10, 1)]
   [InlineData(50, 5)]
   public async Task ManyRace(int expected, int value) {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         async (x, token) => {
           await Task.Delay(10, token);
@@ -48,14 +48,14 @@ public class RaceSuccessExecutableTest {
           await Task.Delay(100, token);
           return x * 100;
         })
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expected, await query.Send(value));
+    Assert.Equal(expected, await executor.Execute(value));
   }
 
   [Fact]
   public async Task ReturnSuccessResultWhenAnyFaulted() {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         (_, _) => throw new InvalidOperationException(),
         async (_, _) => throw new InvalidOperationException(),
@@ -71,26 +71,26 @@ public class RaceSuccessExecutableTest {
           await Task.Delay(100, token);
           return x * 2;
         })
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(3, await query.Send(1));
+    Assert.Equal(3, await executor.Execute(1));
   }
 
   [Fact]
   public async Task ThrowAggregateExceptionWhenAllFaulted() {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         ValueTask<int> (_, _) => throw new InvalidOperationException(),
         async ValueTask<int> (_, _) => throw new OperationCanceledException()
       )
-      .AsQuery();
+      .GetExecutor();
 
-    await Assert.ThrowsAsync<AggregateException>(async () => await query.Send(0));
+    await Assert.ThrowsAsync<AggregateException>(async () => await executor.Execute(0));
   }
 
   [Fact]
   public async Task ThrowAggregateExceptionWhenAllFaultedAsync() {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         async ValueTask<int> (_, token) => {
           await Task.Delay(10, token);
@@ -100,16 +100,16 @@ public class RaceSuccessExecutableTest {
           await Task.Delay(50, token);
           throw new OperationCanceledException();
         })
-      .AsQuery();
+      .GetExecutor();
 
-    await Assert.ThrowsAsync<AggregateException>(async () => await query.Send(0));
+    await Assert.ThrowsAsync<AggregateException>(async () => await executor.Execute(0));
   }
 
   [Fact]
   public async Task ThrowOperationCanceledExceptionWhenAllCanceled() {
     var cts = new CancellationTokenSource();
 
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         ValueTask<int> (_, _) => throw new OperationCanceledException(),
         async ValueTask<int> (_, _) => throw new OperationCanceledException(),
@@ -117,9 +117,9 @@ public class RaceSuccessExecutableTest {
           cts.Cancel();
           return ValueTask.FromCanceled<int>(token);
         })
-      .AsQuery();
+      .GetExecutor();
 
-    var ex = await Assert.ThrowsAsync<OperationCanceledException>(async () => await query.Send(0, cts.Token));
+    var ex = await Assert.ThrowsAsync<OperationCanceledException>(async () => await executor.Execute(0, cts.Token));
     Assert.Equal(cts.Token, ex.CancellationToken);
   }
 
@@ -128,7 +128,7 @@ public class RaceSuccessExecutableTest {
     var cts = new CancellationTokenSource();
     var canceledCount = 0;
 
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         async (x, token) => {
           try {
@@ -161,9 +161,9 @@ public class RaceSuccessExecutableTest {
             throw;
           }
         })
-      .AsQuery();
+      .GetExecutor();
 
-    var ex = await Assert.ThrowsAsync<OperationCanceledException>(async () => await query.Send(0, cts.Token));
+    var ex = await Assert.ThrowsAsync<OperationCanceledException>(async () => await executor.Execute(0, cts.Token));
     Assert.Equal(3, canceledCount);
     Assert.Equal(cts.Token, ex.CancellationToken);
   }

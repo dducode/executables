@@ -21,7 +21,7 @@ In real applications, behavior often gets scattered across many places:
 - retries and timeouts in wrappers,
 - error handling in middleware,
 - branching logic inside large methods,
-- commands, queries, and event handlers as separate API shapes.
+- ad hoc adaptation logic duplicated across boundaries.
 
 Over time, that makes execution flow harder to reuse, test, adapt, and reason about.
 
@@ -38,12 +38,12 @@ Typical fits include:
 
 - application-layer orchestration,
 - validation-heavy workflows,
-- query and command pipelines,
+- reusable transformation pipelines,
 - explicit branching and fallback flows,
 - policy-based execution with retry, timeout, guards, and context propagation.
 
-With it, you can define logic once, compose it from small typed steps, expose it as a query, command, event
-subscriber, or handler, and decide later how it should execute at runtime.
+With it, you can define logic once, compose it from small typed steps, and decide later how it should execute at
+runtime.
 
 ## The Core Idea
 
@@ -116,8 +116,7 @@ The logic is the same. Only the runtime changes.
 ## Main Building Blocks
 
 `Executables` gives you one model that covers reusable executable units, pipeline composition, explicit branching,
-commands and queries, event-driven flows, executor-level policies, middleware-style runtime pipelines, and aligned sync
-and async APIs.
+reversible adaptation, executor-level policies, middleware-style runtime pipelines, and aligned sync and async APIs.
 
 ### Executable Composition
 
@@ -134,7 +133,7 @@ IExecutable<string, string> pipeline =
 ### Runtime Execution and Policies
 
 Convert a composition into an executor and decorate it with runtime behavior such as validation, guards, fallback,
-timeout, retry, reentrancy prevention, or completion-driven cancellation.
+timeout, retry, or completion-driven cancellation.
 
 ```csharp
 IAsyncExecutor<string, Result<int>> runtime =
@@ -150,22 +149,14 @@ IAsyncExecutor<string, Result<int>> runtime =
   .WithResult();
 ```
 
-### Queries, Commands, and Events
+### Reversible Adaptation
 
-Expose executable logic through more specific application-oriented contracts when you want clearer intent at the API
-boundary.
+Use `IIso<T1, T2>` when the mapping between two contract shapes is itself a reusable concept.
 
 ```csharp
-IQuery<string, string> query = pipeline.AsQuery();
-
-ICommand<string> command =
-  Executable.Create((string text) => !string.IsNullOrWhiteSpace(text))
-    .AsCommand();
-
-var changed = new Event<string>();
-changed.Subscribe(value => Console.WriteLine($"Changed: {value}"));
-changed.Handle(EventPublisher.Sequential<string>());
-changed.Publish("Updated");
+IIso<Guid, string> guidText = Iso.Create<Guid, string>(
+  guid => guid.ToString("N"),
+  text => Guid.ParseExact(text, "N"));
 ```
 
 ### Middleware Pipelines
@@ -206,8 +197,8 @@ needs to be extracted from ad hoc call chains, shared across different applicati
 steps, executed with different runtime policies, or adapted without rewriting the core logic.
 
 Delegates are a good low-level representation of behavior, but they do not by themselves give you a consistent
-composition API, reusable runtime decoration, specialized contracts like queries and commands, structured branching,
-policy pipelines, reversible typed adaptation, or aligned sync and async executable models.
+composition API, reusable runtime decoration, structured branching, policy pipelines, reversible typed adaptation, or
+aligned sync and async executable models.
 
 Middleware and resilience libraries solve important parts of the problem, but usually from specific angles.
 `Executables` models application behavior itself as typed composable values and then lets you apply runtime control
@@ -228,7 +219,6 @@ Good fits include:
 
 - application services,
 - orchestration layers,
-- command and query flows,
 - reusable workflow steps,
 - boundary-heavy code with validation and fallback logic,
 - explicit runtime control around execution.
@@ -281,5 +271,5 @@ dotnet docfx docs\docfx.json --serve
 
 ## Project Files
 
-- [Changes](CHANGES.md)
-- [License](LICENSE.md)
+- [Changes](https://dducode.github.io/executables/CHANGES.html)
+- [License](https://dducode.github.io/executables/LICENSE.html)

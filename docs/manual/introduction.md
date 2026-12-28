@@ -10,16 +10,16 @@ policies, operators, context setup, or error-handling behavior.
 The library centers around a few related conceptual areas:
 
 - `Executable` for pure composition and contract shape
-- `Query` and `Command` as specialized executable contracts built around executable composition
 - `Executor` for runtime behavior, policies, operators, and execution control
-- `Event` and `Subscriber` as the publication/subscription model that overlaps executable and interaction concerns
-- `Handleable` and `Handler` as optional attachment-oriented abstractions in the same broader interaction space
+- `Pipeline` for middleware-style runtime assembly
+- `Policy` for reusable runtime constraints and recovery rules
+- `Iso` for explicit reversible adaptation between contracts
 
 As a rule of thumb:
 
 - start with `Executable`, `Then(...)`, and `Compose(...)` when defining behavior,
 - move to `Executor` when execution needs policies, operators, context, or error handling,
-- use `Query`, `Command`, `Event`, `Subscriber`, `Handleable`, and `Handler` only when the application boundary calls for them.
+- use `Pipeline`, `Policy`, and `Iso` when runtime composition or contract adaptation should stay explicit.
 
 The rest of the manual expands this model from different angles:
 

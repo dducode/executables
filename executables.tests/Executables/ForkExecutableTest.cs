@@ -8,13 +8,13 @@ public class ForkExecutableTest {
 
   [Fact]
   public void SimpleFork() {
-    IQuery<int, string> query = Executable
+    IExecutor<int, string> executor = Executable
       .Identity<int>()
       .Fork(x => x * 2, x => x + 10)
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal("20:20", query.Send(10));
+    Assert.Equal("20:20", executor.Execute(10));
   }
 
   [Fact]
@@ -29,31 +29,31 @@ public class ForkExecutableTest {
       .Fork(x => x * 2, x => x + 10)
       .Merge((a, b) => a - b);
 
-    IQuery<int, string> query = Executable
+    IExecutor<int, string> executor = Executable
       .Identity<int>()
       .Fork(branchSum, branchDiff)
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal("40:0", query.Send(10));
+    Assert.Equal("40:0", executor.Execute(10));
   }
 
   [Fact]
   public void CompositionLaw() {
-    IQuery<int, int> first = Executable
+    IExecutor<int, int> first = Executable
       .Identity<int>()
       .Fork(x => x * 2, x => x + 10)
       .Merge((a, b) => a + b)
-      .AsQuery();
+      .GetExecutor();
 
-    IQuery<int, int> second = Executable
+    IExecutor<int, int> second = Executable
       .Identity<int>()
       .Then(x => x * 2 + x + 10)
-      .AsQuery();
+      .GetExecutor();
 
     const int value = 10;
 
-    Assert.Equal(first.Send(value), second.Send(value));
+    Assert.Equal(first.Execute(value), second.Execute(value));
   }
 
 }

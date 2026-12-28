@@ -42,14 +42,6 @@ public readonly struct PolicyBuilder<T1, T2>() {
   }
 
   /// <summary>
-  /// Adds a policy that rejects reentrant execution.
-  /// </summary>
-  /// <returns>Current builder instance.</returns>
-  public PolicyBuilder<T1, T2> PreventReentrance() {
-    return Add(new PreventReentrancePolicy<T1, T2>());
-  }
-
-  /// <summary>
   /// Creates a fallback policy from a delegate.
   /// </summary>
   /// <typeparam name="TEx">Handled exception type.</typeparam>

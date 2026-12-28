@@ -1,7 +1,7 @@
 namespace Executables.Guards;
 
 /// <summary>
-/// Represents a guard that allows or denies handler execution.
+/// Represents a guard that allows or denies execution.
 /// </summary>
 public abstract partial class Guard {
 

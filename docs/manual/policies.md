@@ -11,7 +11,6 @@ Typical examples include:
 - access guards,
 - fallbacks,
 - retry and timeout,
-- reentrancy control,
 - completion-driven cancellation for async races.
 
 ## Applying Policies
@@ -177,27 +176,6 @@ IAsyncExecutor<int, int> executor = AsyncExecutable
 
 - an `IRetryRule<TException>`,
 - or an async delegate rule through `RetryRule.Create(...)`.
-
-## Reentrancy Control
-
-`PreventReentrance()` rejects nested re-entry into the same execution flow.
-
-This is useful when the same executor must not be re-invoked while an earlier invocation is still active.
-
-```csharp
-var query = new Query<Unit, Unit>();
-
-IExecutor<Unit, Unit> executor =
-  query.GetExecutor()
-    .WithPolicy(builder => builder.PreventReentrance());
-
-query.Handle(Executable.Create(void () => executor.Execute()).AsHandler());
-```
-
-Calling `executor.Execute()` in this setup throws `ReentranceException`, because the handler tries to enter the same
-guarded execution again before the previous invocation completes.
-
-The async version follows the same idea through `AsyncPolicyBuilder<TIn, TOut>.PreventReentrance()`.
 
 ## Cancel After Completion
 

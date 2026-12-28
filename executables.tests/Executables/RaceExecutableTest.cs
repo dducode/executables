@@ -1,5 +1,4 @@
 using Executables.Core.Executables;
-using Executables.Queries;
 using JetBrains.Annotations;
 
 namespace Executables.Tests.Executables;
@@ -11,7 +10,7 @@ public class RaceExecutableTest {
   [InlineData(10, 100, 2, 1)]
   [InlineData(100, 10, 11, 1)]
   public async Task SimpleRace(int firstDelay, int secondDelay, int expected, int value) {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
         async (x, token) => {
           await Task.Delay(firstDelay, token);
@@ -21,16 +20,16 @@ public class RaceExecutableTest {
           await Task.Delay(secondDelay, token);
           return x + 10;
         })
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expected, await query.Send(value));
+    Assert.Equal(expected, await executor.Execute(value));
   }
 
   [Theory]
   [InlineData(10, 1)]
   [InlineData(50, 5)]
   public async Task ManyRace(int expected, int value) {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
         async (x, token) => {
           await Task.Delay(10, token);
@@ -49,14 +48,14 @@ public class RaceExecutableTest {
           await Task.Delay(100, token);
           return x * 100;
         })
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expected, await query.Send(value));
+    Assert.Equal(expected, await executor.Execute(value));
   }
 
   [Fact]
   public async Task RaceWithLoserCancellation() {
-    var canceled = false;
+    var tcs = new TaskCompletionSource();
 
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
@@ -65,7 +64,7 @@ public class RaceExecutableTest {
             await Task.Delay(100, token);
           }
           catch (OperationCanceledException) {
-            canceled = true;
+            tcs.SetResult();
           }
 
           return x + 10;
@@ -78,12 +77,12 @@ public class RaceExecutableTest {
       .WithPolicy(builder => builder.CancelAfterCompletion());
 
     Assert.Equal(2, await executor.Execute(1));
-    Assert.True(canceled);
+    await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
   }
 
   [Fact]
   public async Task ThrowExceptionWhenAnyFaulted() {
-    IAsyncQuery<int, int> query = AsyncExecutable
+    IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
         async (x, token) => {
           await Task.Delay(10, token);
@@ -94,16 +93,16 @@ public class RaceExecutableTest {
           await Task.Delay(50, token);
           return x * 2;
         })
-      .AsQuery();
+      .GetExecutor();
 
-    await Assert.ThrowsAsync<InvalidOperationException>(async () => await query.Send(0));
+    await Assert.ThrowsAsync<InvalidOperationException>(async () => await executor.Execute(0));
   }
 
   [Theory]
   [InlineData("meow", 10, 50)]
   [InlineData("woof", 50, 10)]
   public async Task CatEitherDogRace(string expectedSound, int catDelay, int dogDelay) {
-    IAsyncQuery<Unit, string> query = AsyncExecutable
+    IAsyncExecutor<Unit, string> executor = AsyncExecutable
       .Race<Unit, Animal>(
         async ValueTask<Animal> (_, token) => {
           await Task.Delay(catDelay, token);
@@ -114,9 +113,9 @@ public class RaceExecutableTest {
           return new Dog();
         })
       .Then(animal => animal.MakeSound())
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expectedSound, await query.Send());
+    Assert.Equal(expectedSound, await executor.Execute());
   }
 
 }

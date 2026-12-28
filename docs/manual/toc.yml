@@ -16,8 +16,6 @@
   href: execution-runtime.md
 - name: Policies
   href: policies.md
-- name: Handleables and Handlers
-  href: handleables-and-handlers.md
 - name: Sync and Async
   href: sync-and-async.md
 - name: Common Patterns

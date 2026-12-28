@@ -8,10 +8,10 @@ namespace Executables.Pipelines;
 /// <summary>
 /// Fluent builder that composes synchronous pipeline middleware steps.
 /// </summary>
-/// <typeparam name="T1">Input type of the final composed handler.</typeparam>
+/// <typeparam name="T1">Input type of the final composed executor.</typeparam>
 /// <typeparam name="T2">Input type expected by current downstream segment.</typeparam>
 /// <typeparam name="T3">Output type produced by current downstream segment.</typeparam>
-/// <typeparam name="T4">Output type of the final composed handler.</typeparam>
+/// <typeparam name="T4">Output type of the final composed executor.</typeparam>
 public class PipelineBuilder<T1, T2, T3, T4> {
 
   private readonly Middleware<T1, T2, T3, T4> _middleware;

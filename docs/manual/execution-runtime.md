@@ -22,7 +22,7 @@ behavior.
 That includes:
 
 - validation and guards,
-- retry, timeout, fallback, and reentrancy control,
+- retry, timeout, and fallback,
 - exception mapping and suppression,
 - context initialization,
 - result wrapping,
@@ -145,7 +145,7 @@ Inside execution, the ambient context is available through `ExecutableContext.Cu
 That availability is a runtime concern, not a property of executable composition by itself.
 
 ```csharp
-IExecutor<int, string> query =
+IExecutor<int, string> getUser =
   Executable.Create((int id) =>
   {
     string tenant = ExecutableContext.Current?.GetOrDefault("tenant", "default") ?? "default";
@@ -174,8 +174,7 @@ Use them when execution should be constrained or controlled by reusable rules su
 - retry,
 - timeout,
 - fallback,
-- cancellation behavior,
-- reentrancy prevention.
+- cancellation behavior.
 
 ```csharp
 IAsyncExecutor<string, Result<int>> runtime =

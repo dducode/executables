@@ -4,8 +4,7 @@ The quickest way to understand the library is to walk one piece of logic through
 
 1. create an executable from a delegate,
 2. compose it with other executable steps,
-3. expose it as a query or command if needed,
-4. move to an executor when runtime behavior becomes relevant.
+3. move to an executor when runtime behavior becomes relevant.
 
 Start with a single executable:
 
@@ -23,11 +22,10 @@ IExecutable<string, string> pipeline =
     .Then(length => $"Length: {length}");
 ```
 
-At this stage the logic is still pure composition. If the flow represents a query, expose it as one:
+At this stage the logic is still pure composition:
 
 ```csharp
-IQuery<string, string> query = pipeline.AsQuery();
-string result = query.Send("  demo  ");
+string value = pipeline.GetExecutor().Execute("  demo  ");
 ```
 
 When execution needs validation, policies, result wrapping, or other runtime concerns, switch to an executor:

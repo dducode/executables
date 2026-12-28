@@ -9,24 +9,24 @@ public class MapTest {
   [InlineData("20", "10")]
   [InlineData("30", "15")]
   public void Map(string expected, string value) {
-    IQuery<string, string> query = Executable
+    IExecutor<string, string> executor = Executable
       .Create((int x) => x * 2)
       .Map((string s) => int.Parse(s), x => x.ToString())
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expected, query.Send(value));
+    Assert.Equal(expected, executor.Execute(value));
   }
 
   [Theory]
   [InlineData(20, 10)]
   [InlineData(30, 15)]
   public void IdentityMap(int expected, int value) {
-    IQuery<int, int> query = Executable
+    IExecutor<int, int> executor = Executable
       .Create((int x) => x * 2)
       .Map((int t1) => t1, t2 => t2)
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(expected, query.Send(value));
+    Assert.Equal(expected, executor.Execute(value));
   }
 
 }

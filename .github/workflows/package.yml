@@ -24,10 +24,13 @@ jobs:
           dotnet-version: 9.0.312
 
       - name: Restore
-        run: dotnet restore executables\executables.csproj
+        run: dotnet restore executables.sln
 
       - name: Build
-        run: dotnet build executables\executables.csproj --configuration Release --no-restore
+        run: dotnet build executables.sln --configuration Release --no-restore -p:GeneratePackageOnBuild=false
+
+      - name: Test
+        run: dotnet test executables.tests\executables.tests.csproj --configuration Release --no-build -- RunConfiguration.TreatNoTestsAsError=true
 
       - name: Pack
         run: dotnet pack executables\executables.csproj --configuration Release --no-build --no-restore

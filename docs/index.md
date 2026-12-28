@@ -10,4 +10,4 @@ Composable .NET primitives for building executable application logic from reusab
 
 - [Manual](manual/introduction.md)
 - [Getting Started](manual/getting-started.md)
-- [API Reference](api/Executables.yml)
+- [Executables API Reference](api/Executables.yml)

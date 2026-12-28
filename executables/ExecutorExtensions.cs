@@ -44,7 +44,7 @@ public static class ExecutorExtensions {
   }
 
   /// <summary>
-  /// Executes an executor within a newly initialized interaction context.
+  /// Executes an executor within a newly initialized <see cref="ExecutableContext"/>.
   /// </summary>
   /// <param name="executor">Executor to run inside the context.</param>
   /// <param name="init">Context initialization logic.</param>

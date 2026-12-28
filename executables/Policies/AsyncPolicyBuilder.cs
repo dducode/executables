@@ -76,14 +76,6 @@ public readonly struct AsyncPolicyBuilder<T1, T2>() {
   }
 
   /// <summary>
-  /// Adds a policy that rejects reentrant asynchronous execution.
-  /// </summary>
-  /// <returns>Current builder instance.</returns>
-  public AsyncPolicyBuilder<T1, T2> PreventReentrance() {
-    return Add(new AsyncPreventReentrancePolicy<T1, T2>());
-  }
-
-  /// <summary>
   /// Creates a fallback policy from a delegate.
   /// </summary>
   /// <param name="fallback">Delegate that converts input and exception into a fallback result.</param>

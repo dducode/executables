@@ -9,14 +9,14 @@ The library is built around a few simple capabilities:
 - executing work,
 - decorating work with cross-cutting behavior.
 
-Commands, queries, event publication, mapping, and branching all fit into that broader model, while validation and
-policy-based execution stay at the runtime boundary. Reversible contract adaptation can also be modeled explicitly
-through `IIso<T1, T2>`.
+Mapping, branching, validation, policy-based execution, and reversible contract adaptation all fit into the same core
+model. `IIso<T1, T2>` makes bidirectional contract mapping explicit, while executors keep runtime concerns at the
+execution boundary.
 
 ## What Problems It Solves
 
 The library is most useful when application behavior starts spreading across UI callbacks, service methods, middleware,
-validators, retry wrappers, and event handlers, making execution flow harder to reuse and reason about.
+validators, retry wrappers, and boundary adapters, making execution flow harder to reuse and reason about.
 
 It is especially useful when you need to:
 
@@ -24,7 +24,7 @@ It is especially useful when you need to:
 - compose logic from small steps,
 - adapt the same logic to different contracts,
 - apply guards, validation, retry, timeout, fallback, or context consistently,
-- expose the same logic as commands, queries, or events.
+- keep runtime behavior explicit without rewriting the composed flow.
 
 ## Design Goals
 

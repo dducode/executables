@@ -26,26 +26,11 @@ IExecutor<string, Optional<int>> forgiving =
 
 The composition is the same in both cases. Only the runtime contract changes.
 
-## Build a Query from Composition
-
-```csharp
-IQuery<string, string> normalizeAndFormat =
-  Executable.Create((string text) => text.Trim())
-    .Then(text => text.ToUpperInvariant())
-    .Then(text => $"Value: {text}")
-    .AsQuery();
-```
-
-This works well when query behavior should stay composable before it is exposed as an application-facing API object.
-
 ## Wrap Existing Delegates
 
 ```csharp
 Func<int, bool> canProcess = value => value > 0;
 IExecutable<int, bool> executable = Executable.Create(canProcess);
-
-ICommand<int> command = executable.AsCommand();
-Handler<int, bool> handler = executable.AsHandler();
 ```
 
 This is often the smallest entry point when introducing the library into an existing codebase.
@@ -90,20 +75,6 @@ IExecutor<int, string> loadUser =
 
 This pattern is useful for tenant data, correlation data, tracing tags, and similar ambient execution state when the
 executable treats context as optional runtime input rather than assuming it is always present.
-
-## Event-Driven Notification
-
-```csharp
-var changed = new Event<string>();
-
-changed.Handle(EventPublisher.Sequential<string>());
-changed.Subscribe(value => Console.WriteLine($"A: {value}"));
-changed.Subscribe(value => Console.WriteLine($"B: {value}"));
-
-changed.Publish("Updated");
-```
-
-This works well when publication and subscription should remain explicit and composable.
 
 ## Compose Tuple-Based Enrichment
 

@@ -8,7 +8,7 @@ public class AsyncForkExecutableTest {
 
   [Fact]
   public async Task SimpleFork() {
-    IAsyncQuery<int, string> query = AsyncExecutable
+    IAsyncExecutor<int, string> executor = AsyncExecutable
       .Identity<int>()
       .Fork(
         async (x, token) => {
@@ -20,9 +20,9 @@ public class AsyncForkExecutableTest {
           return x + 10;
         })
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal("2:11", await query.Send(1));
+    Assert.Equal("2:11", await executor.Execute(1));
   }
 
   [Fact]
@@ -53,18 +53,18 @@ public class AsyncForkExecutableTest {
         })
       .Merge((a, b) => a - b);
 
-    IAsyncQuery<int, string> query = AsyncExecutable
+    IAsyncExecutor<int, string> executor = AsyncExecutable
       .Identity<int>()
       .Fork(branchSum, branchDiff)
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal("13:9", await query.Send(1));
+    Assert.Equal("13:9", await executor.Execute(1));
   }
 
   [Fact]
   public async Task ThrowExceptionWhenAnyFaulted() {
-    IAsyncQuery<int, string> firstFaulted = AsyncExecutable
+    IAsyncExecutor<int, string> firstFaulted = AsyncExecutable
       .Identity<int>()
       .Fork(
         ValueTask<int> (_, _) => throw new InvalidOperationException(),
@@ -73,9 +73,9 @@ public class AsyncForkExecutableTest {
           return x + 2;
         })
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    IAsyncQuery<int, string> secondFaulted = AsyncExecutable
+    IAsyncExecutor<int, string> secondFaulted = AsyncExecutable
       .Identity<int>()
       .Fork(
         async (x, token) => {
@@ -84,19 +84,19 @@ public class AsyncForkExecutableTest {
         },
         ValueTask<int> (_, _) => throw new InvalidOperationException())
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    IAsyncQuery<int, string> bothFaulted = AsyncExecutable
+    IAsyncExecutor<int, string> bothFaulted = AsyncExecutable
       .Identity<int>()
       .Fork(
         ValueTask<int> (_, _) => throw new InvalidOperationException(),
         ValueTask<int> (_, _) => throw new InvalidOperationException())
       .Merge((a, b) => $"{a}:{b}")
-      .AsQuery();
+      .GetExecutor();
 
-    await Assert.ThrowsAsync<InvalidOperationException>(async () => await firstFaulted.Send(0));
-    await Assert.ThrowsAsync<InvalidOperationException>(async () => await secondFaulted.Send(0));
-    await Assert.ThrowsAsync<InvalidOperationException>(async () => await bothFaulted.Send(0));
+    await Assert.ThrowsAsync<InvalidOperationException>(async () => await firstFaulted.Execute(0));
+    await Assert.ThrowsAsync<InvalidOperationException>(async () => await secondFaulted.Execute(0));
+    await Assert.ThrowsAsync<InvalidOperationException>(async () => await bothFaulted.Execute(0));
   }
 
 }

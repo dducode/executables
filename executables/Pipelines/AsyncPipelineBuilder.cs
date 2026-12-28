@@ -8,10 +8,10 @@ namespace Executables.Pipelines;
 /// <summary>
 /// Fluent builder that composes asynchronous pipeline middleware steps.
 /// </summary>
-/// <typeparam name="T1">Input type of the final composed async handler.</typeparam>
+/// <typeparam name="T1">Input type of the final composed async executor.</typeparam>
 /// <typeparam name="T2">Input type expected by current downstream async segment.</typeparam>
 /// <typeparam name="T3">Output type produced by current downstream async segment.</typeparam>
-/// <typeparam name="T4">Output type of the final composed async handler.</typeparam>
+/// <typeparam name="T4">Output type of the final composed async executor.</typeparam>
 public class AsyncPipelineBuilder<T1, T2, T3, T4> {
 
   private readonly AsyncMiddleware<T1, T2, T3, T4> _middleware;

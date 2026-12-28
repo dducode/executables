@@ -1,4 +1,3 @@
-using Executables.Handling;
 using JetBrains.Annotations;
 
 namespace Executables.Tests.Extensions;
@@ -56,67 +55,6 @@ public class ResultTest {
     Assert.Null(result.Value);
     Assert.Null(result.Exception);
     Assert.True(result.TryGetValue(out _));
-  }
-
-  [Theory]
-  [InlineData("10", 10)]
-  [InlineData("20", 20)]
-  [InlineData("30", 30)]
-  public void TryExecuteQuery(string expected, int value) {
-    var query = new Query<int, string>();
-    IDisposable handle = query.Handle(Executable.Create((int x) => x.ToString()).AsHandler());
-    IExecutor<int, Result<string>> executor = query.GetExecutor().WithResult();
-
-    Result<string> result = executor.Execute(value);
-    Assert.True(result.IsSuccess);
-    Assert.Equal(expected, result.Value);
-
-    handle.Dispose();
-
-    result = executor.Execute(value);
-    Assert.True(result.IsFailure);
-    Assert.True(result.Exception is MissingHandlerException);
-    Assert.Throws<MissingHandlerException>(() => result.ThrowIfFailure());
-  }
-
-  [Theory]
-  [InlineData("10", 10)]
-  [InlineData("20", 20)]
-  [InlineData("30", 30)]
-  public async Task TryExecuteAsyncQuery(string expected, int value) {
-    var baseQuery = new AsyncQuery<int, string>();
-    IDisposable handle = baseQuery.Handle(AsyncExecutable.Create((int x, CancellationToken _) => ValueTask.FromResult(x.ToString())).AsHandler());
-    IAsyncExecutor<int, Result<string>> executor = baseQuery.GetExecutor().WithResult();
-
-    Result<string> result = await executor.Execute(value);
-    Assert.True(result.IsSuccess);
-    Assert.Equal(expected, result.Value);
-
-    handle.Dispose();
-
-    result = await executor.Execute(value);
-    Assert.True(result.IsFailure);
-    Assert.True(result.Exception is MissingHandlerException);
-    Assert.Throws<MissingHandlerException>(() => result.ThrowIfFailure());
-  }
-
-  [Fact]
-  public async Task TryExecuteAsyncQueryWithCanceledToken() {
-    IAsyncExecutor<Unit, Result<Unit>> executor = AsyncExecutable
-      .Create((Unit _, CancellationToken token) => {
-        token.ThrowIfCancellationRequested();
-        return default;
-      })
-      .GetExecutor()
-      .WithResult();
-
-    var cts = new CancellationTokenSource();
-
-    await cts.CancelAsync();
-    Result<Unit> result = await executor.Execute(cts.Token);
-    Assert.True(result.IsFailure);
-    Assert.True(result.Exception is OperationCanceledException);
-    Assert.Throws<OperationCanceledException>(() => result.ThrowIfFailure());
   }
 
 }

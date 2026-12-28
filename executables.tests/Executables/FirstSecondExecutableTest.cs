@@ -9,15 +9,15 @@ public class FirstSecondExecutableTest {
 
   [Fact]
   public void FirstSecond() {
-    IQuery<int, int> query = Executable
+    IExecutor<int, int> executor = Executable
       .Identity<int>()
       .Fork(x => x + 1, x => x + 2)
       .First(x => x * 10)
       .Second(x => x * 100)
       .Merge((a, b) => a + b)
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(320, query.Send(1));
+    Assert.Equal(320, executor.Execute(1));
   }
 
 }

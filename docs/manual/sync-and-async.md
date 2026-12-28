@@ -11,9 +11,7 @@ difference is only the execution model:
 The same parallel shape exists for:
 
 - executors,
-- queries,
-- commands,
-- handlers,
+- contract adaptation,
 - branching,
 - tuple-based composition helpers.
 
@@ -26,22 +24,14 @@ IExecutable<int, int> square = Executable.Create((int x) => x * x);
 IAsyncExecutable<int, int> squareAsync = square.ToAsyncExecutable();
 ```
 
-The same idea applies to higher-level API objects:
+The same idea applies to full compositions:
 
 ```csharp
-IQuery<string, int> query =
+IExecutable<string, int> parse =
   Executable.Create((string text) => int.Parse(text))
-    .AsQuery();
+    .Then(value => value * 2);
 
-IAsyncQuery<string, int> queryAsync = query.ToAsyncQuery();
-```
-
-```csharp
-ICommand<string> command =
-  Executable.Create((string value) => value.Length > 0)
-    .AsCommand();
-
-IAsyncCommand<string> commandAsync = command.ToAsyncCommand();
+IAsyncExecutable<string, int> parseAsync = parse.ToAsyncExecutable();
 ```
 
 This makes it practical to start with sync composition and move to async only when execution actually needs it.
@@ -50,10 +40,6 @@ This makes it practical to start with sync composition and move to async only wh
 flowchart LR
     A[IExecutable] --> B[ToAsyncExecutable]
     B --> C[IAsyncExecutable]
-    D[IQuery] --> E[ToAsyncQuery]
-    E --> F[IAsyncQuery]
-    G[ICommand] --> H[ToAsyncCommand]
-    H --> I[IAsyncCommand]
 ```
 
 ## Mixed Composition
@@ -87,10 +73,10 @@ IAsyncExecutable<string, string> mixedReverse =
   formatAsync.Compose((string text) => int.Parse(text));
 ```
 
-The same interop applies to the surrounding API:
+The same interop applies to the surrounding runtime:
 
-- queries can be promoted to async queries,
-- commands can be combined across sync/async boundaries through `Append(...)` and `Prepend(...)`,
+- sync executables can be promoted to async executables,
+- mixed sync/async composition stays strongly typed,
 - runtime execution can continue on `IAsyncExecutor<TIn, TOut>` with async policies and async middleware.
 
 ```mermaid

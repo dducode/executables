@@ -24,42 +24,17 @@ Most composition starts on `IExecutable` through operators such as `Then(...)`, 
 
 For reversible transformations between two contracts, the library also provides `IIso<T1, T2>`.
 
-## Executable Contracts
+## Contract Adaptation
 
-On top of the executable core, the library provides specialized execution contracts for request/response and
-action-oriented flows:
+The core model assumes that one executable contract can often be reused across several external boundaries.
 
-- `ICommand<T>` / `IAsyncCommand<T>`,
-- `IQuery<TIn, TOut>` / `IAsyncQuery<TIn, TOut>`,
-- `IEvent<T>`.
+That is why the API includes direct contract adaptation tools such as:
 
-`IQuery` and `ICommand` stay especially close to the executable model. In practice, they are executable-shaped APIs
-with more specific intent and usage.
+- `Map(...)` for one-way input/output adaptation,
+- `IIso<T1, T2>` for explicit reversible adaptation,
+- `ToAsyncExecutable()` for lifting sync composition into async form.
 
-## Events and Subscribers
-
-Events have a slightly different role:
-
-- `IEvent<T>`.
-- `Event<T>`
-- `ISubscriber<T>`
-- event publishers and subscription APIs
-
-Unlike queries and commands, events are not just adapted from executables through a simple `As...` conversion. They
-belong to a publication/subscription model with their own runtime semantics.
-
-At the same time, this area still overlaps with the executable model, because executable logic can be adapted into
-subscribers and participate in event-driven flows.
-
-## Attachment Model
-
-The library also provides optional attachment-oriented abstractions:
-
-- `IHandleable<TIn, TOut, THandler>`,
-- `IAsyncHandleable<TIn, TOut, THandler>`.
-
-This part of the model is useful when API shape and attached behavior should be managed separately, or when behavior
-needs to be attached, shared, replaced, or merged explicitly.
+These tools keep adaptation explicit instead of hiding it inside delegate bodies.
 
 ## Operators and Policies
 
@@ -70,8 +45,7 @@ They can either:
 - preserve the contract, via `BehaviorOperator` / `AsyncBehaviorOperator`,
 - adapt the contract, via `ExecutionOperator` / `AsyncExecutionOperator`.
 
-Policies are a specialized runtime family focused on validation, guards, retry, fallback, timeout, and reentrancy
-control.
+Policies apply runtime rules such as validation, guards, retry, fallback, timeout, and cancellation.
 
 ## Result Shapes
 

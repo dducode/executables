@@ -5,7 +5,7 @@
 The model starts from one decision: treat behavior as a typed value with an explicit contract.
 
 Once behavior has an explicit input and output contract, it can be composed, adapted, branched, reused, and exposed
-through different API shapes without rewriting the logic itself.
+through different runtime shapes without rewriting the logic itself.
 
 ## Separating Definition from Invocation
 
@@ -35,26 +35,25 @@ flowchart LR
     G --> H
 ```
 
-## Commands, Queries, and Events
+## Contract Adaptation and Reuse
 
-Commands, queries, and events are treated as related interaction contracts, not as isolated patterns:
+Once behavior is expressed as an executable, the same composition can be reused in several ways without changing the
+original flow:
 
-- commands represent action-oriented execution,
-- queries represent request/response execution,
-- events represent publish/subscribe execution.
-
-Because they sit close to the same abstraction family, the same underlying logic can often be exposed through more than
-one shape.
+- executed directly through an executor,
+- adapted to a different input/output contract with `Map(...)`,
+- lifted into async composition,
+- decorated with policies, context, or result-shaping behavior.
 
 ```mermaid
 flowchart TD
-    A[Executable core] --> B[Queries]
-    A --> C[Commands]
-    A --> D[Subscribers and handlers]
-    B --> E[Request/response API]
-    C --> F[Action-oriented API]
-    D --> G[Event-driven flows]
-    A --> H[Executor runtime]
+    A[Executable core] --> B[Compose]
+    A --> C[Map]
+    A --> D[ToAsyncExecutable]
+    A --> E[GetExecutor]
+    E --> F[Policies]
+    E --> G[Context]
+    E --> H[Result shaping]
 ```
 
 ## Composition Over Inheritance
@@ -65,8 +64,7 @@ hierarchies or tightly coupled object graphs.
 That has two practical effects:
 
 - behavior can be assembled from reusable pieces without moving logic into inheritance structures,
-- the same composed behavior can later be adapted, executed, or exposed through different API shapes without rewriting
-  the core flow.
+- the same composed behavior can later be adapted, executed, or regrouped without rewriting the core flow.
 
 ## Sync and Async as Parallel APIs
 

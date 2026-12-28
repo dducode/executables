@@ -129,7 +129,7 @@ IExecutable<int, int> square = Executable.Create((int x) => x * x);
 
 IExecutable<string, string> squareText =
   square.Map(
-    text => int.Parse(text),
+    (string text) => int.Parse(text),
     value => $"Result: {value}");
 ```
 
@@ -155,7 +155,7 @@ directions:
 Create an isomorphism with `Iso.Create(...)`:
 
 ```csharp
-IIso<Guid, string> guidText = Iso.Create(
+IIso<Guid, string> guidText = Iso.Create<Guid, string>(
   guid => guid.ToString("N"),
   text => Guid.ParseExact(text, "N"));
 ```
@@ -163,7 +163,7 @@ IIso<Guid, string> guidText = Iso.Create(
 You can compose isomorphisms with the same left-to-right / right-to-left symmetry as executables:
 
 ```csharp
-IIso<string, char[]> chars = Iso.Create(
+IIso<string, char[]> chars = Iso.Create<string, char[]>(
   text => text.ToCharArray(),
   chars => new string(chars));
 
@@ -185,7 +185,7 @@ For endomorphisms, `MapIso(...)` is the direct bridge between executable composi
 an executable of shape `IExecutable<T2, T2>` through an `IIso<T1, T2>` and gives back `IExecutable<T1, T1>`.
 
 ```csharp
-IIso<string, Guid> guidText = Iso.Create(
+IIso<string, Guid> guidText = Iso.Create<string, Guid>(
   text => Guid.Parse(text),
   guid => guid.ToString("D"));
 
@@ -199,22 +199,12 @@ The same idea also exists for asynchronous endomorphisms through `IAsyncExecutab
 Use `IIso<T1, T2>` when the transformation itself is a reusable concept and both directions matter. Use `Map(...)`
 when you only need to adapt one executable contract around a specific executable chain.
 
-## LINQ Integration
+## Running an Executor over a Sequence
 
-The library supports LINQ-style composition for executable pipelines and collection-style execution through executor
-enumeration helpers.
+Import `Executables.Enumeration` to use `ForEach(...)` and `ForEachMany(...)`. Both methods run the executor
+as you enumerate the results.
 
-### Query Syntax for Executables
-
-```csharp
-IExecutable<int, Optional<TimeSpan>> executable =
-  from time in Executable.Create((int seconds) => TimeSpan.FromSeconds(seconds))
-  where time >= TimeSpan.Zero
-  where time < TimeSpan.FromSeconds(60)
-  select time;
-```
-
-### Enumerable Execution via Executors
+### One Result per Input with `ForEach(...)`
 
 ```csharp
 IExecutor<int, TimeSpan> toTime =
@@ -228,7 +218,10 @@ foreach (TimeSpan value in toTime.ForEach(new[] { 1, 2, 3, 4, 5 }))
 For optimization, `ForEach(...)` uses struct-based enumerable/enumerator implementations for common collection types
 such as arrays, lists, queues, stacks, hash sets, and spans.
 
-### Flattened Execution via `ForEachMany(...)`
+### Flattening Results with `ForEachMany(...)`
+
+When each execution returns a collection, `ForEachMany(...)` yields its elements in a single sequence.
+The example below prints `1, 10, 2, 20, 3, 30`, one number per line.
 
 ```csharp
 IExecutor<int, int[]> expand =
@@ -244,35 +237,6 @@ foreach (int item in expand.ForEachMany(new[] { 1, 2, 3 }))
 
 Its input is accepted as `IEnumerable<T>`, so source enumeration goes through the interface and can cause a small
 allocation per `ForEachMany(...)` usage (for example, when a value-type source enumerator is boxed).
-
-## Query and Command Composition
-
-Queries do not need a separate composition API. Because `IQuery<TIn, TOut>` is also an `IExecutable<TIn, TOut>`, query
-logic composes through the usual executable operators such as `Then(...)` and `Compose(...)`.
-
-```csharp
-IExecutable<string, string> pipeline =
-  Executable.Create((string text) => int.Parse(text))
-    .Then(value => $"Value: {value}");
-
-IQuery<string, string> query = pipeline.AsQuery();
-```
-
-Commands have command-specific composition operators: `Append(...)` and `Prepend(...)`.
-
-```csharp
-ICommand<string> first =
-  Executable.Create((string value) => true).AsCommand();
-
-ICommand<string> second =
-  Executable.Create((string value) => true).AsCommand();
-
-ICommand<string> combined = first.Append(second);
-ICommand<string> sameCombined = second.Prepend(first);
-```
-
-`Append(...)` uses left-to-right short-circuit semantics: if the first command returns `false`, the second command is
-not executed. `Prepend(...)` expresses the same idea from the other side.
 
 ## Racing Async Executables
 
@@ -325,12 +289,11 @@ string recoveredResult = await firstSuccessful.GetExecutor().Execute("42");
 // Returns "Recovered: 42".
 ```
 
-If you want the losing executions to be canceled after the first completion, combine racing with
-`CancelAfterCompletion()`.
+Use `CancelAfterCompletion()` to request cancellation of the remaining operations when the first one completes.
+Pass the cancellation token to each operation. The executor can return the winning result before the other
+operations finish handling cancellation.
 
 ```csharp
-bool canceled = false;
-
 IAsyncExecutor<string, string> fastestWithCancellation =
   AsyncExecutable.Create(async (string text, CancellationToken token) =>
   {
@@ -340,15 +303,7 @@ IAsyncExecutor<string, string> fastestWithCancellation =
   .Race(
     async (int value, CancellationToken token) =>
     {
-      try
-      {
-        await Task.Delay(100, token);
-      }
-      catch (OperationCanceledException)
-      {
-        canceled = true;
-      }
-
+      await Task.Delay(100, token);
       return $"Slow: {value}";
     },
     async (int value, CancellationToken token) =>
@@ -360,7 +315,7 @@ IAsyncExecutor<string, string> fastestWithCancellation =
   .WithPolicy(policy => policy.CancelAfterCompletion());
 
 string result = await fastestWithCancellation.Execute("42");
-// Returns "Fast: 42", and `canceled` becomes true for the losing execution.
+// If the fast branch wins, the result is "Fast: 42" and the slow branch receives a cancellation request.
 ```
 
 ## Composition Laws

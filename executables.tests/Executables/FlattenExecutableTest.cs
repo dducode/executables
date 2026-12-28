@@ -10,13 +10,13 @@ public class FlattenExecutableTest {
   public void SimpleTest() {
     IExecutable<int, int> sum = Executable.Create((int x) => x + x);
     IExecutable<int, int> fallback = Executable.Create((int _) => 0);
-    IQuery<int, int> query = Executable
+    IExecutor<int, int> executor = Executable
       .FlatMap((int x) => x > 0 ? sum : fallback)
-      .AsQuery();
+      .GetExecutor();
 
-    Assert.Equal(10, query.Send(5));
-    Assert.Equal(0, query.Send(0));
-    Assert.Equal(0, query.Send(-5));
+    Assert.Equal(10, executor.Execute(5));
+    Assert.Equal(0, executor.Execute(0));
+    Assert.Equal(0, executor.Execute(-5));
   }
 
 }
