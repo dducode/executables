@@ -7,82 +7,70 @@ namespace Executables.Tests.Executables;
 public class RaceSuccessExecutableTest {
 
   [Theory]
-  [InlineData(10, 100, 2, 1)]
-  [InlineData(100, 10, 11, 1)]
-  public async Task SimpleRace(int firstDelay, int secondDelay, int expected, int value) {
+  [InlineData(true, 2)]
+  [InlineData(false, 11)]
+  public async Task SimpleRace(bool firstWins, int expected) {
+    using var first = new RaceGate();
+    using var second = new RaceGate();
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
-        async (x, token) => {
-          await Task.Delay(firstDelay, token);
-          return x * 2;
-        },
-        async (x, token) => {
-          await Task.Delay(secondDelay, token);
-          return x + 10;
-        })
+        (x, _) => first.ReturnWhenReleased(x * 2),
+        (x, _) => second.ReturnWhenReleased(x + 10))
       .GetExecutor();
 
-    Assert.Equal(expected, await executor.Execute(value));
+    Task<int> result = executor.Execute(1).AsTask();
+    (firstWins ? first : second).Release();
+
+    Assert.Equal(expected, await result.WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
   [Theory]
   [InlineData(10, 1)]
   [InlineData(50, 5)]
   public async Task ManyRace(int expected, int value) {
+    using var pending = new RaceGate();
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
-        async (x, token) => {
-          await Task.Delay(10, token);
-          return x * 2;
-        },
-        async (x, token) => {
-          await Task.Delay(50, token);
-          return x + 10;
-        },
+        (x, _) => pending.ReturnWhenReleased(x * 2),
+        (x, _) => pending.ReturnWhenReleased(x + 10),
         (x, _) => ValueTask.FromResult(x * 10),
-        async (x, token) => {
-          await Task.Delay(250, token);
-          return x + 100;
-        },
-        async (x, token) => {
-          await Task.Delay(100, token);
-          return x * 100;
-        })
+        (x, _) => pending.ReturnWhenReleased(x + 100),
+        (x, _) => pending.ReturnWhenReleased(x * 100))
       .GetExecutor();
 
-    Assert.Equal(expected, await executor.Execute(value));
+    Assert.Equal(expected, await executor.Execute(value).AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
   [Fact]
   public async Task ReturnSuccessResultWhenAnyFaulted() {
+    var failure = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+    using var winner = new RaceGate();
+    using var pending = new RaceGate();
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
         (_, _) => throw new InvalidOperationException(),
-        async (_, _) => throw new InvalidOperationException(),
-        async (_, token) => {
-          await Task.Delay(10, token);
-          throw new InvalidOperationException();
-        },
-        async (x, token) => {
-          await Task.Delay(50, token);
-          return x + 2;
-        },
-        async (x, token) => {
-          await Task.Delay(100, token);
-          return x * 2;
-        })
+        (_, _) => ValueTask.FromException<int>(new InvalidOperationException()),
+        (_, _) => new ValueTask<int>(failure.Task),
+        (x, _) => winner.ReturnWhenReleased(x + 2),
+        (x, _) => pending.ReturnWhenReleased(x * 2))
       .GetExecutor();
 
-    Assert.Equal(3, await executor.Execute(1));
+    Task<int> result = executor.Execute(1).AsTask();
+    failure.SetException(new InvalidOperationException());
+    winner.Release();
+
+    Assert.Equal(3, await result.WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
   [Fact]
   public async Task ThrowAggregateExceptionWhenAllFaulted() {
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
-        ValueTask<int> (_, _) => throw new InvalidOperationException(),
-        async ValueTask<int> (_, _) => throw new OperationCanceledException()
-      )
+        (_, _) => throw new InvalidOperationException(),
+        (_, _) => ValueTask.FromCanceled<int>(new CancellationToken(canceled: true)))
       .GetExecutor();
 
     await Assert.ThrowsAsync<AggregateException>(async () => await executor.Execute(0));
@@ -90,30 +78,33 @@ public class RaceSuccessExecutableTest {
 
   [Fact]
   public async Task ThrowAggregateExceptionWhenAllFaultedAsync() {
+    var failure = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var canceled = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
-        async ValueTask<int> (_, token) => {
-          await Task.Delay(10, token);
-          throw new InvalidOperationException();
-        },
-        async ValueTask<int> (_, token) => {
-          await Task.Delay(50, token);
-          throw new OperationCanceledException();
-        })
+        (_, _) => new ValueTask<int>(failure.Task),
+        (_, _) => new ValueTask<int>(canceled.Task))
       .GetExecutor();
 
-    await Assert.ThrowsAsync<AggregateException>(async () => await executor.Execute(0));
+    Task<int> result = executor.Execute(0).AsTask();
+    failure.SetException(new InvalidOperationException());
+    canceled.SetCanceled();
+
+    var ex = await Assert.ThrowsAsync<AggregateException>(() => result.WaitAsync(TimeSpan.FromSeconds(5)));
+    Assert.Contains(ex.InnerExceptions, e => e is InvalidOperationException);
+    Assert.Contains(ex.InnerExceptions, e => e is OperationCanceledException);
   }
 
   [Fact]
   public async Task ThrowOperationCanceledExceptionWhenAllCanceled() {
-    var cts = new CancellationTokenSource();
+    using var cts = new CancellationTokenSource();
 
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .RaceSuccess<int, int>(
-        ValueTask<int> (_, _) => throw new OperationCanceledException(),
-        async ValueTask<int> (_, _) => throw new OperationCanceledException(),
-        ValueTask<int> (_, token) => {
+        (_, _) => throw new OperationCanceledException(),
+        (_, _) => ValueTask.FromCanceled<int>(new CancellationToken(canceled: true)),
+        (_, token) => {
           cts.Cancel();
           return ValueTask.FromCanceled<int>(token);
         })
@@ -125,45 +116,28 @@ public class RaceSuccessExecutableTest {
 
   [Fact]
   public async Task ThrowOperationCanceledExceptionWhenAllCanceledAsync() {
-    var cts = new CancellationTokenSource();
+    using var cts = new CancellationTokenSource();
     var canceledCount = 0;
 
+    async ValueTask<int> WaitForCancellation(int x, CancellationToken token) {
+      try {
+        await Task.Delay(Timeout.Infinite, token);
+        return x;
+      }
+      catch (OperationCanceledException) {
+        Interlocked.Increment(ref canceledCount);
+        throw;
+      }
+    }
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
-      .RaceSuccess<int, int>(
-        async (x, token) => {
-          try {
-            await Task.Delay(50, token);
-            return x * 2;
-          }
-          catch (OperationCanceledException) {
-            Interlocked.Increment(ref canceledCount);
-            throw;
-          }
-        },
-        async (_, token) => {
-          await cts.CancelAsync();
-          try {
-            await Task.Delay(10, token);
-            return 0;
-          }
-          catch (OperationCanceledException) {
-            Interlocked.Increment(ref canceledCount);
-            throw;
-          }
-        },
-        async (x, token) => {
-          try {
-            await Task.Delay(100, token);
-            return x * 2;
-          }
-          catch (OperationCanceledException) {
-            Interlocked.Increment(ref canceledCount);
-            throw;
-          }
-        })
+      .RaceSuccess<int, int>(WaitForCancellation, WaitForCancellation, WaitForCancellation)
       .GetExecutor();
 
-    var ex = await Assert.ThrowsAsync<OperationCanceledException>(async () => await executor.Execute(0, cts.Token));
+    Task<int> result = executor.Execute(0, cts.Token).AsTask();
+    await cts.CancelAsync();
+
+    var ex = await Assert.ThrowsAsync<OperationCanceledException>(() => result.WaitAsync(TimeSpan.FromSeconds(5)));
     Assert.Equal(3, canceledCount);
     Assert.Equal(cts.Token, ex.CancellationToken);
   }

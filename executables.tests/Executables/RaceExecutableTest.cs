@@ -7,115 +7,103 @@ namespace Executables.Tests.Executables;
 public class RaceExecutableTest {
 
   [Theory]
-  [InlineData(10, 100, 2, 1)]
-  [InlineData(100, 10, 11, 1)]
-  public async Task SimpleRace(int firstDelay, int secondDelay, int expected, int value) {
+  [InlineData(true, 2)]
+  [InlineData(false, 11)]
+  public async Task SimpleRace(bool firstWins, int expected) {
+    using var first = new RaceGate();
+    using var second = new RaceGate();
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
-        async (x, token) => {
-          await Task.Delay(firstDelay, token);
-          return x * 2;
-        },
-        async (x, token) => {
-          await Task.Delay(secondDelay, token);
-          return x + 10;
-        })
+        (x, _) => first.ReturnWhenReleased(x * 2),
+        (x, _) => second.ReturnWhenReleased(x + 10))
       .GetExecutor();
 
-    Assert.Equal(expected, await executor.Execute(value));
+    Task<int> result = executor.Execute(1).AsTask();
+    (firstWins ? first : second).Release();
+
+    Assert.Equal(expected, await result.WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
   [Theory]
   [InlineData(10, 1)]
   [InlineData(50, 5)]
   public async Task ManyRace(int expected, int value) {
+    using var pending = new RaceGate();
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
-        async (x, token) => {
-          await Task.Delay(10, token);
-          return x * 2;
-        },
-        async (x, token) => {
-          await Task.Delay(50, token);
-          return x + 10;
-        },
+        (x, _) => pending.ReturnWhenReleased(x * 2),
+        (x, _) => pending.ReturnWhenReleased(x + 10),
         (x, _) => ValueTask.FromResult(x * 10),
-        async (x, token) => {
-          await Task.Delay(250, token);
-          return x + 100;
-        },
-        async (x, token) => {
-          await Task.Delay(100, token);
-          return x * 100;
-        })
+        (x, _) => pending.ReturnWhenReleased(x + 100),
+        (x, _) => pending.ReturnWhenReleased(x * 100))
       .GetExecutor();
 
-    Assert.Equal(expected, await executor.Execute(value));
+    Assert.Equal(expected, await executor.Execute(value).AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
   [Fact]
   public async Task RaceWithLoserCancellation() {
-    var tcs = new TaskCompletionSource();
+    var cancellationObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    using var winner = new RaceGate();
 
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
         async (x, token) => {
           try {
-            await Task.Delay(100, token);
+            await Task.Delay(Timeout.Infinite, token);
           }
           catch (OperationCanceledException) {
-            tcs.SetResult();
+            cancellationObserved.SetResult();
           }
 
           return x + 10;
         },
-        async (x, token) => {
-          await Task.Delay(10, token);
-          return x * 2;
-        })
+        (x, _) => winner.ReturnWhenReleased(x * 2))
       .GetExecutor()
       .WithPolicy(builder => builder.CancelAfterCompletion());
 
-    Assert.Equal(2, await executor.Execute(1));
-    await tcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Task<int> result = executor.Execute(1).AsTask();
+    winner.Release();
+
+    Assert.Equal(2, await result.WaitAsync(TimeSpan.FromSeconds(5)));
+    await cancellationObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
   }
 
   [Fact]
   public async Task ThrowExceptionWhenAnyFaulted() {
+    using var pending = new RaceGate();
+
     IAsyncExecutor<int, int> executor = AsyncExecutable
       .Race<int, int>(
-        async (x, token) => {
-          await Task.Delay(10, token);
-          return x + 2;
-        },
+        (x, _) => pending.ReturnWhenReleased(x + 2),
         (_, _) => throw new InvalidOperationException(),
-        async (x, token) => {
-          await Task.Delay(50, token);
-          return x * 2;
-        })
+        (x, _) => pending.ReturnWhenReleased(x * 2))
       .GetExecutor();
 
-    await Assert.ThrowsAsync<InvalidOperationException>(async () => await executor.Execute(0));
+    await Assert.ThrowsAsync<InvalidOperationException>(
+      () => executor.Execute(0).AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
   [Theory]
-  [InlineData("meow", 10, 50)]
-  [InlineData("woof", 50, 10)]
-  public async Task CatEitherDogRace(string expectedSound, int catDelay, int dogDelay) {
+  [InlineData("meow", true)]
+  [InlineData("woof", false)]
+  public async Task CatEitherDogRace(string expectedSound, bool catWins) {
+    using var cat = new RaceGate();
+    using var dog = new RaceGate();
+
     IAsyncExecutor<Unit, string> executor = AsyncExecutable
       .Race<Unit, Animal>(
-        async ValueTask<Animal> (_, token) => {
-          await Task.Delay(catDelay, token);
-          return new Cat();
-        },
-        async ValueTask<Animal> (_, token) => {
-          await Task.Delay(dogDelay, token);
-          return new Dog();
-        })
+        (_, _) => cat.ReturnWhenReleased<Animal>(new Cat()),
+        (_, _) => dog.ReturnWhenReleased<Animal>(new Dog()))
       .Then(animal => animal.MakeSound())
       .GetExecutor();
 
-    Assert.Equal(expectedSound, await executor.Execute());
+    Task<string> result = executor.Execute().AsTask();
+    (catWins ? cat : dog).Release();
+
+    Assert.Equal(expectedSound, await result.WaitAsync(TimeSpan.FromSeconds(5)));
   }
 
 }
