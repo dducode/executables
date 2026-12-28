@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <PackageId>Executables</PackageId>
-        <Version>2.0.0</Version>
+        <Version>2.1.0</Version>
         <Authors>dducode</Authors>
         <Company>dducode</Company>
         <Product>executables-package</Product>
@@ -20,7 +20,7 @@
         <Nullable>disable</Nullable>
         <TargetFrameworks>net9.0;netstandard2.1;net48</TargetFrameworks>
         <LangVersion>13.0</LangVersion>
-        <PackageReleaseNotes>Interaction APIs moved to the separate Interactions package. Removed the Select() and Where() extensions for executables and the PreventReentrance() policy. For migration guidance, see https://dducode.github.io/executables/CHANGES.html</PackageReleaseNotes>
+        <PackageReleaseNotes>Pipeline and AsyncPipeline now accept delegates directly in End(). Pass a lambda or method group with or without an input or return value. Async delegates also receive a cancellation token. For examples, see https://dducode.github.io/executables/manual/execution-runtime.html#pipelines-and-middlewares</PackageReleaseNotes>
     </PropertyGroup>
 
     <ItemGroup>
