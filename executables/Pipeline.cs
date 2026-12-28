@@ -17,7 +17,7 @@ public static class Pipeline {
   /// <typeparam name="T3">Output type returned by the downstream function.</typeparam>
   /// <typeparam name="T4">Output type returned by the middleware.</typeparam>
   /// <param name="middleware">Middleware function that can invoke downstream function.</param>
-  /// <returns>Builder for appending next middleware steps and terminal executable.</returns>
+  /// <returns>Builder for adding more middleware or calling <c>End</c> with a delegate, executable, or executor.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="middleware"/> is <see langword="null"/>.</exception>
   public static PipelineBuilder<T1, T2, T3, T4> Use<T1, T2, T3, T4>(Func<T1, Func<T2, T3>, T4> middleware) {
     ExceptionsHelper.ThrowIfNull(middleware, nameof(middleware));
@@ -78,7 +78,7 @@ public static class Pipeline {
   /// <typeparam name="T2">Output type returned by the downstream function.</typeparam>
   /// <typeparam name="T3">Output type returned by the middleware.</typeparam>
   /// <param name="middleware">Middleware function that can invoke downstream function.</param>
-  /// <returns>Builder for appending next middleware steps and terminal executable.</returns>
+  /// <returns>Builder for adding more middleware or calling <c>End</c> with a delegate, executable, or executor.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="middleware"/> is <see langword="null"/>.</exception>
   public static PipelineBuilder<Unit, T1, T2, T3> Use<T1, T2, T3>(Func<Func<T1, T2>, T3> middleware) {
     ExceptionsHelper.ThrowIfNull(middleware, nameof(middleware));
@@ -136,7 +136,7 @@ public static class Pipeline {
   /// <typeparam name="T2">Input type expected by the downstream function.</typeparam>
   /// <typeparam name="T3">Output type returned by the downstream function.</typeparam>
   /// <param name="middleware">Middleware action that can invoke downstream function.</param>
-  /// <returns>Builder for appending next middleware steps and terminal executable.</returns>
+  /// <returns>Builder for adding more middleware or calling <c>End</c> with a delegate, executable, or executor.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="middleware"/> is <see langword="null"/>.</exception>
   public static PipelineBuilder<T1, T2, T3, Unit> Use<T1, T2, T3>(Action<T1, Func<T2, T3>> middleware) {
     ExceptionsHelper.ThrowIfNull(middleware, nameof(middleware));
@@ -199,7 +199,7 @@ public static class Pipeline {
   /// <typeparam name="T1">Input type expected by the downstream function.</typeparam>
   /// <typeparam name="T2">Output type returned by the downstream function.</typeparam>
   /// <param name="middleware">Middleware action that can invoke downstream function.</param>
-  /// <returns>Builder for appending next middleware steps and terminal executable.</returns>
+  /// <returns>Builder for adding more middleware or calling <c>End</c> with a delegate, executable, or executor.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="middleware"/> is <see langword="null"/>.</exception>
   public static PipelineBuilder<Unit, T1, T2, Unit> Use<T1, T2>(Action<Func<T1, T2>> middleware) {
     ExceptionsHelper.ThrowIfNull(middleware, nameof(middleware));

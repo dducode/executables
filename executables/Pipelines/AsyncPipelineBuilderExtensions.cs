@@ -334,4 +334,68 @@ public static class AsyncPipelineBuilderExtensions {
     return builder.End(executable.GetExecutor());
   }
 
+  /// <summary>
+  /// Completes the pipeline with an asynchronous delegate.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Input type of the final delegate.</typeparam>
+  /// <typeparam name="T3">Result type of the final delegate.</typeparam>
+  /// <typeparam name="T4">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="func">Delegate that receives the input and cancellation token passed to the last middleware's <c>next</c>.</param>
+  /// <returns>An asynchronous executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="func"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IAsyncExecutor<T1, T4> End<T1, T2, T3, T4>(this AsyncPipelineBuilder<T1, T2, T3, T4> builder, AsyncFunc<T2, T3> func) {
+    ExceptionsHelper.ThrowIfNull(func, nameof(func));
+    return builder.End(AsyncExecutable.Create(func));
+  }
+
+  /// <summary>
+  /// Completes the pipeline with an asynchronous function that takes only a cancellation token.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Result type of the final function.</typeparam>
+  /// <typeparam name="T3">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="func">Function that receives the token passed to <c>next</c> and supplies its result.</param>
+  /// <returns>An asynchronous executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="func"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IAsyncExecutor<T1, T3> End<T1, T2, T3>(this AsyncPipelineBuilder<T1, Unit, T2, T3> builder, AsyncFunc<T2> func) {
+    ExceptionsHelper.ThrowIfNull(func, nameof(func));
+    return builder.End(AsyncExecutable.Create(func));
+  }
+
+  /// <summary>
+  /// Completes the pipeline with an asynchronous action that consumes the downstream input.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Input type of the final action.</typeparam>
+  /// <typeparam name="T3">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="action">Action that receives the input and cancellation token passed to <c>next</c>.</param>
+  /// <returns>An asynchronous executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IAsyncExecutor<T1, T3> End<T1, T2, T3>(this AsyncPipelineBuilder<T1, T2, Unit, T3> builder, AsyncAction<T2> action) {
+    ExceptionsHelper.ThrowIfNull(action, nameof(action));
+    return builder.End(AsyncExecutable.Create(action));
+  }
+
+  /// <summary>
+  /// Completes the pipeline with an asynchronous action that takes only a cancellation token.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="action">Action that receives the cancellation token passed to <c>next</c>.</param>
+  /// <returns>An asynchronous executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IAsyncExecutor<T1, T2> End<T1, T2>(this AsyncPipelineBuilder<T1, Unit, Unit, T2> builder, AsyncAction action) {
+    ExceptionsHelper.ThrowIfNull(action, nameof(action));
+    return builder.End(AsyncExecutable.Create(action));
+  }
+
 }

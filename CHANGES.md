@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1.0
+
+- `Pipeline` and `AsyncPipeline` now accept delegates directly in `End(...)`. Use `Func<TIn, TOut>`,
+  `Func<TOut>`, `Action<TIn>`, or `Action` for synchronous pipelines and `AsyncFunc<TIn, TOut>`,
+  `AsyncFunc<TOut>`, `AsyncAction<TIn>`, or `AsyncAction` for asynchronous pipelines.
+
 ## 2.0.0
 
 ### Breaking changes

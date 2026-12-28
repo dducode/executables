@@ -328,4 +328,68 @@ public static class PipelineBuilderExtensions {
     return builder.End(executable.GetExecutor());
   }
 
+  /// <summary>
+  /// Completes the pipeline with a synchronous delegate.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Input type of the final delegate.</typeparam>
+  /// <typeparam name="T3">Result type of the final delegate.</typeparam>
+  /// <typeparam name="T4">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="func">Delegate that receives the input passed to the last middleware's <c>next</c>.</param>
+  /// <returns>An executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="func"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IExecutor<T1, T4> End<T1, T2, T3, T4>(this PipelineBuilder<T1, T2, T3, T4> builder, Func<T2, T3> func) {
+    ExceptionsHelper.ThrowIfNull(func, nameof(func));
+    return builder.End(Executable.Create(func));
+  }
+
+  /// <summary>
+  /// Completes the pipeline with a parameterless function.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Result type of the final function.</typeparam>
+  /// <typeparam name="T3">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="func">Function that supplies the result of <c>next</c>.</param>
+  /// <returns>An executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="func"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IExecutor<T1, T3> End<T1, T2, T3>(this PipelineBuilder<T1, Unit, T2, T3> builder, Func<T2> func) {
+    ExceptionsHelper.ThrowIfNull(func, nameof(func));
+    return builder.End(Executable.Create(func));
+  }
+
+  /// <summary>
+  /// Completes the pipeline with an action that consumes the downstream input.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Input type of the final action.</typeparam>
+  /// <typeparam name="T3">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="action">Action that receives the input passed to <c>next</c>.</param>
+  /// <returns>An executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IExecutor<T1, T3> End<T1, T2, T3>(this PipelineBuilder<T1, T2, Unit, T3> builder, Action<T2> action) {
+    ExceptionsHelper.ThrowIfNull(action, nameof(action));
+    return builder.End(Executable.Create(action));
+  }
+
+  /// <summary>
+  /// Completes the pipeline with a parameterless action.
+  /// </summary>
+  /// <typeparam name="T1">Input type of the complete pipeline.</typeparam>
+  /// <typeparam name="T2">Result type of the complete pipeline.</typeparam>
+  /// <param name="builder">Builder being finalized.</param>
+  /// <param name="action">Action to invoke when the last middleware calls <c>next</c>.</param>
+  /// <returns>An executor for the complete pipeline.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+  [Pure]
+  public static IExecutor<T1, T2> End<T1, T2>(this PipelineBuilder<T1, Unit, Unit, T2> builder, Action action) {
+    ExceptionsHelper.ThrowIfNull(action, nameof(action));
+    return builder.End(Executable.Create(action));
+  }
+
 }

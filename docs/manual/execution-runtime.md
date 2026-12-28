@@ -196,56 +196,149 @@ Policies belong to the runtime layer even when the underlying executable composi
 
 `Pipeline` and `AsyncPipeline` build middleware-style executors.
 
-Use them when runtime behavior is easier to express as chained middleware rather than as isolated policy rules.
+Each `Use(...)` adds middleware that receives a typed `next` delegate and, when needed, an input value.
+Calling `next` invokes the next middleware or, in the last step, the operation passed to `End(...)`.
+Middleware can transform the input before calling `next` and the result after it returns.
 
-Each middleware receives:
-
-- the current input,
-- a typed `next` delegate,
-- and, for async chains, a cancellation token.
-
-That `next` delegate is the next `Use(...)` in the chain, or the final `End(...)` executable when the chain reaches its
-end.
+`End(...)` returns an executor for the whole pipeline. Import `Executables.Pipelines` to pass a delegate
+or an executable directly. The last middleware's `next` determines the input and output types of the
+final operation.
 
 ```mermaid
 flowchart LR
     A[Input] --> B[Use middleware 1]
     B --> C[Use middleware 2]
-    C --> D[End executable]
+    C --> D[End operation]
     D --> E[Result to middleware 2]
     E --> F[Result to middleware 1]
     F --> G[Final result]
 ```
 
+### Choose the final operation
+
+Match the delegate passed to `End` to the last middleware's `next`. A missing input or result
+corresponds to `Unit` in the builder. The delegate can omit that argument or return value.
+
+| Final operation | `Pipeline` | `AsyncPipeline` |
+| --- | --- | --- |
+| Transform an input | `Func<TIn, TOut>` | `AsyncFunc<TIn, TOut>` |
+| Produce a value without input | `Func<TOut>` | `AsyncFunc<TOut>` |
+| Consume an input without returning a value | `Action<TIn>` | `AsyncAction<TIn>` |
+| Run an action without input or result | `Action` | `AsyncAction` |
+
+All four async delegates take a `CancellationToken` as their last parameter. Even when there is
+no input value, the lambda still takes the token. Functions return `ValueTask<TOut>` and actions
+return `ValueTask`.
+
+To reuse an existing operation, pass an `IExecutable<TIn, TOut>` or `IExecutor<TIn, TOut>` to `End`.
+The async equivalents are `IAsyncExecutable<TIn, TOut>` and `IAsyncExecutor<TIn, TOut>`.
+
+### Transform an input
+
+Here the last middleware passes an `int` to `next` and expects an `int` back. The outer middleware
+handles strings, so the complete pipeline still maps `string` to `string`.
+
 ```csharp
+using Executables;
+using Executables.Pipelines;
+
 IExecutor<string, string> executor = Pipeline
   .Use((string text, Func<string, int> next) =>
   {
     string normalized = text.Trim();
-    int length = next(normalized);
-    return $"Length: {length}";
+    int doubled = next(normalized);
+    return $"Double length: {doubled}";
   })
   .Use((string text, Func<int, int> next) =>
   {
     int length = text.Length;
     return next(length);
   })
-  .End(Executable.Create((int length) => length * 2));
+  .End(length => length * 2);
+
+string result = executor.Execute("  demo  "); // "Double length: 8"
 ```
 
+Pass the middleware's cancellation token to `next` to forward it to the final delegate.
+
 ```csharp
+using Executables;
+using Executables.Pipelines;
+
 IAsyncExecutor<string, string> executor = AsyncPipeline
   .Use(async (string text, AsyncFunc<int, int> next, CancellationToken token) =>
   {
     int length = text.Trim().Length;
-    int doubled = await next.Invoke(length, token);
-    return $"Length: {doubled}";
+    int doubled = await next(length, token);
+    return $"Double length: {doubled}";
   })
-  .End(AsyncExecutable.Create((int length, CancellationToken _) => ValueTask.FromResult(length * 2)));
+  .End((length, token) =>
+  {
+    token.ThrowIfCancellationRequested();
+    return ValueTask.FromResult(length * 2);
+  });
+
+string result = await executor.Execute("  demo  "); // "Double length: 8"
 ```
 
-A single middleware chain stays either sync or async. Mixed sync/async composition is handled at the executable level,
-not inside one middleware pipeline.
+### Omit an input or result
+
+The following pipelines share a queue. The first uses `Action<string>` to store a trimmed message.
+The second uses `Func<string>` to read a message. The third uses `Action` to clear the queue.
+
+```csharp
+using Executables;
+using Executables.Pipelines;
+
+var messages = new Queue<string>();
+
+var store = Pipeline
+  .Use((string text, Action<string> next) => next(text.Trim()))
+  .End(messages.Enqueue);
+
+var read = Pipeline
+  .Use((Func<string> next) => $"Message: {next()}")
+  .End(messages.Dequeue);
+
+var clear = Pipeline
+  .Use((Action next) => next())
+  .End(messages.Clear);
+
+store.Execute("  hello  ");
+string result = read.Execute(); // "Message: hello"
+clear.Execute();
+```
+
+The same three delegate shapes work with asynchronous I/O. Here `AsyncFunc<string>` reads
+a line, `AsyncAction<string>` writes it, and `AsyncAction` flushes the writer. Each operation
+receives the token forwarded by its middleware.
+
+```csharp
+using Executables;
+using Executables.Pipelines;
+
+using var reader = new StringReader("  hello  ");
+using var writer = new StringWriter();
+
+var read = AsyncPipeline
+  .Use(async (AsyncFunc<string> next, CancellationToken token) => (await next(token)).Trim())
+  .End(async token => await reader.ReadLineAsync(token) ?? string.Empty);
+
+var write = AsyncPipeline
+  .Use((string text, AsyncAction<string> next, CancellationToken token) => next($"Message: {text}", token))
+  .End(async (text, token) => await writer.WriteAsync(text.AsMemory(), token));
+
+var flush = AsyncPipeline
+  .Use((AsyncAction next, CancellationToken token) => next(token))
+  .End(async token => await writer.FlushAsync(token));
+
+await write.Execute(await read.Execute());
+await flush.Execute();
+string result = writer.ToString(); // "Message: hello"
+```
+
+Keep each middleware chain synchronous or asynchronous. To combine both kinds of work, use
+[executable composition](sync-and-async.md).
 
 ## Custom Execution Operators
 

@@ -161,9 +161,12 @@ IIso<Guid, string> guidText = Iso.Create<Guid, string>(
 
 ### Middleware Pipelines
 
-Build runtime execution through middleware-style chains when that shape is more natural than isolated policies.
+Call `Use` to add middleware and `End` to supply the final operation as a delegate, executable, or executor.
 
 ```csharp
+using Executables;
+using Executables.Pipelines;
+
 IExecutor<string, string> executor = Pipeline
   .Use((string text, Func<string, int> next) =>
   {
@@ -171,7 +174,9 @@ IExecutor<string, string> executor = Pipeline
     int length = next(normalized);
     return $"Length: {length}";
   })
-  .End(Executable.Create((string text) => text.Length));
+  .End(text => text.Length);
+
+string result = executor.Execute("  demo  "); // "Length: 4"
 ```
 
 ### Sync and Async APIs
