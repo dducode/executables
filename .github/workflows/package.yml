@@ -9,6 +9,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 jobs:
   publish:
@@ -38,5 +39,13 @@ jobs:
       - name: Publish to GitHub Packages
         run: dotnet nuget push "executables\bin\Release\*.nupkg" --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --api-key "${{ secrets.GITHUB_TOKEN }}" --skip-duplicate
 
+      - name: Log in to NuGet.org via OIDC
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: dducode
+
       - name: Publish to NuGet.org
-        run: dotnet nuget push "executables\bin\Release\*.nupkg" --source "https://api.nuget.org/v3/index.json" --api-key "${{ secrets.NUGET_API_KEY }}" --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "executables\bin\Release\*.nupkg" --source "https://api.nuget.org/v3/index.json" --api-key "$env:NUGET_API_KEY" --skip-duplicate
